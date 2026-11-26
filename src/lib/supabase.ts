@@ -1,10 +1,22 @@
 import { createClient } from '@supabase/supabase-js'
 
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
+const clean = (v: unknown) => String(v ?? '').trim().replace(/^['"]|['"]$/g, '').trim()
+const url = clean(import.meta.env.VITE_SUPABASE_URL).replace(/\/+$/, '')
+const key = clean(import.meta.env.VITE_SUPABASE_ANON_KEY)
 
-export const configured = Boolean(url && key)
-export const supabase = createClient(url || 'https://example.supabase.co', key || 'public-anon-key', {
+// Tell the setup screen exactly what is wrong instead of showing a blank page
+export const configProblem: string | null = !url
+  ? 'VITE_SUPABASE_URL is missing'
+  : !/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url)
+    ? `VITE_SUPABASE_URL looks wrong: "${url.slice(0, 60)}". It should look like https://xxxx.supabase.co`
+    : !key
+      ? 'VITE_SUPABASE_ANON_KEY is missing'
+      : /\s/.test(key) || key.length < 30
+        ? 'VITE_SUPABASE_ANON_KEY looks wrong (it has spaces or is too short). Paste the anon / publishable key again.'
+        : null
+
+export const configured = configProblem === null
+export const supabase = createClient(configured ? url : 'https://example.supabase.co', configured ? key : 'public-anon-key', {
   auth: { persistSession: true, autoRefreshToken: true },
 })
 
